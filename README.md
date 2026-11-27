@@ -8,6 +8,8 @@
 
 *A real UR5e model (MuJoCo Menagerie) moves through a loop. The five faults reshape the joint-state stream with the real armchaos fault models; the arm drawn is the arm as the stack sees it, and the bar underneath is what the real armdoc checks say. Simulated time, no ROS: `PYTHONPATH=.:../armdoc python3 examples/make_demo_gif.py`. A model, not a real robot.*
 
+Part of [ros2-doctor-tools](https://github.com/darshmenon/ros2-doctor-tools), an index of my ROS 2 diagnosis, fault injection and evaluation tools.
+
 ## Quick start
 
 ```bash
@@ -18,6 +20,8 @@ armchaos list                                    # the faults and their paramete
 armchaos inject freeze --for 8 --dry-run         # show the plan, touch nothing
 armchaos inject freeze --for 8                   # joint_states stop for 8 s (point your stack at /joint_states_chaos)
 ```
+
+A pip install puts the `armchaos` command on your PATH; run it directly. The `ros2 run` form below needs the colcon build.
 
 Try it without a robot, from a clone of this repo (a fake arm and controller manager, plus armdoc on `PYTHONPATH`):
 
