@@ -9,10 +9,11 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(controller_manager_msgs REQUIRED)
 
 add_executable(armchaos_fast src/armchaos_fast_node.cpp)
 target_include_directories(armchaos_fast PRIVATE include)
-ament_target_dependencies(armchaos_fast rclcpp sensor_msgs)
+ament_target_dependencies(armchaos_fast rclcpp sensor_msgs controller_manager_msgs)
 
 add_executable(armchaos_core_cli src/core_cli.cpp)
 target_include_directories(armchaos_core_cli PRIVATE include)

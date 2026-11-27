@@ -53,4 +53,65 @@ jobs:
           python3 test/cpp_relay_check.py & chk=$!; sleep 0.5
           ros2 run armchaos_cpp armchaos_fast --ros-args -p source:=/joint_states_raw -p "faults:=['3,3,freeze']" -p linger:=3.0
           wait $chk; code=$?; kill $cm; exit $code
+      - name: the C++ relay restores a deactivated controller on SIGINT, SIGTERM, the guard and a normal end
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash; source /tmp/ws/install/setup.bash
+          export ROS_DOMAIN_ID=84
+          python3 test/fake_cm.py & cm=$!; sleep 2
+          python3 test/cpp_restore_check.py; code=$?; kill $cm; exit $code
 
+  jazzy-cpp:
+    runs-on: ubuntu-22.04
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+      - name: install deps
+        shell: bash
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq python3-colcon-common-extensions build-essential cmake python3-yaml python3-pytest \
+            ros-jazzy-controller-manager-msgs ros-jazzy-control-msgs ros-jazzy-diagnostic-msgs
+      - name: armchaos_cpp builds on Jazzy, matches the Python faults and applies a freeze
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          mkdir -p /tmp/ws/src && ln -s $PWD/armchaos_cpp /tmp/ws/src/armchaos_cpp
+          (cd /tmp/ws && colcon build --packages-select armchaos_cpp) && source /tmp/ws/install/setup.bash
+          export PYTHONPATH=$PWD:$PYTHONPATH ROS_DOMAIN_ID=90
+          python3 -m pytest -q test/test_cpp_equivalence.py
+          python3 test/fake_cm.py & cm=$!; sleep 2
+          python3 test/cpp_relay_check.py & chk=$!; sleep 0.5
+          ros2 run armchaos_cpp armchaos_fast --ros-args -p source:=/joint_states_raw -p "faults:=['3,3,freeze']" -p linger:=3.0
+          wait $chk; code=$?; kill $cm; exit $code
+
+  arms:
+    # Fanuc and Franka Panda on ros2_control mock hardware: two 6/7-joint arms that are not UR.
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [fanuc, panda]
+    steps:
+      - uses: actions/checkout@v4
+      - name: install deps
+        shell: bash
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git python3-yaml ros-humble-controller-manager-msgs ros-humble-control-msgs \
+            ros-humble-diagnostic-msgs ros-humble-ros2-control ros-humble-ros2-controllers ros-humble-xacro \
+            ros-humble-robot-state-publisher ros-humble-moveit-configs-utils \
+            ros-humble-moveit-resources-${{ matrix.arm }}-moveit-config
+      - name: armdoc names every fault on the ${{ matrix.arm }} (the run fails if an expect is missed)
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          git clone --depth 1 https://github.com/darshmenon/armdoc "$RUNNER_TEMP/armdoc"
+          export ROS_DOMAIN_ID=85 ROS_LOCALHOST_ONLY=1 PYTHONPATH=$PWD:$RUNNER_TEMP/armdoc:$PYTHONPATH
+          ros2 launch $PWD/test/${{ matrix.arm }}_headless.launch.py > /tmp/launch.log 2>&1 &
+          sleep 15
+          python3 -m armchaos.cli run test/scenario_${{ matrix.arm }}.yaml --armdoc --source /joint_states
+      - name: launch log on failure
+        if: failure()
+        run: tail -50 /tmp/launch.log || true

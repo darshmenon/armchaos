@@ -8,6 +8,8 @@
 
 *A real UR5e model (MuJoCo Menagerie) moves through a loop. The five faults reshape the joint-state stream with the real armchaos fault models; the arm drawn is the arm as the stack sees it, and the bar underneath is what the real armdoc checks say. Simulated time, no ROS: `PYTHONPATH=.:../armdoc python3 examples/make_demo_gif.py`. A model, not a real robot.*
 
+All four tools in one run (armchaos faults, armdoc names each one, trajlens scores the damage, forcetrace reads the squeezed joint's effort as a force proxy), no ROS: `PYTHONPATH=.:../armdoc:../trajlens:../forcetrace python3 examples/pipeline_demo.py`.
+
 Part of [ros2-doctor-tools](https://github.com/darshmenon/ros2-doctor-tools), an index of my ROS 2 diagnosis, fault injection and evaluation tools.
 
 ## Quick start
@@ -115,7 +117,7 @@ colcon build --packages-select armchaos_cpp && source install/setup.bash
 ros2 run armchaos_cpp armchaos_fast --ros-args -p "faults:=['2,6,freeze','10,5,spoof,joint=shoulder_pan_joint,offset=7']"
 ```
 
-Each fault is `"at,for,name[,key=value...]"` with the same parameters and defaults as the Python tool; other parameters are `source` (default `/joint_states`, like the Python tool; use `-p source:=/joint_states_raw` for the fake arm), `out` (default `/joint_states_chaos`), `lead`, `linger` and `max_duration` (hard guard). It does not do `deactivate`: use the Python `armchaos` for controller faults, since it owns the restore-on-exit safety. On a 500 Hz stream (one 15 s run each, busy machine) the C++ relay used 4.6% of a core and 22 MB, the Python relay 18.2% and 60 MB, with median latency 235 us against 326 us (the latency includes a Python publisher and subscriber, so read the CPU and memory gap, not the latency gap). A test replays the same event sequences through both and requires identical output.
+Each fault is `"at,for,name[,key=value...]"` with the same parameters and defaults as the Python tool; other parameters are `source` (default `/joint_states`, like the Python tool; use `-p source:=/joint_states_raw` for the fake arm), `out` (default `/joint_states_chaos`), `lead`, `linger` and `max_duration` (hard guard). `deactivate,controller=NAME` works too (parameter `controller_manager`, default `/controller_manager`): the relay switches the controller off, back on when the fault ends, and restores it on Ctrl-C, SIGTERM and the `max_duration` guard (exit 130 / 143, or 3 if it could not restore), checked by `test/cpp_restore_check.py` against `fake_cm.py`. Run the binary directly if you need signals to reach it (`ros2 run` is a wrapper). On a 500 Hz stream (one 15 s run each, busy machine) the C++ relay used 4.6% of a core and 22 MB, the Python relay 18.2% and 60 MB, with median latency 235 us against 326 us (the latency includes a Python publisher and subscriber, so read the CPU and memory gap, not the latency gap). A test replays the same event sequences through both and requires identical output.
 
 ## What was and wasn't tested
 
@@ -126,7 +128,8 @@ Each fault is `"at,for,name[,key=value...]"` with the same parameters and defaul
 - **Safety (0.2.0):** `test/restore_check.py` runs against `test/fake_cm.py`, a fake controller manager, and checks five cases: SIGINT and SIGTERM restore the controller and exit 130 / 143, the `--max-duration` guard stops a run and restores, `--no-restore-on-exit` leaves it off, and a normal run restores. All five pass. This was not run against the real `ros2_control` controller manager (a Gazebo run was out of scope), so the switching is only verified against the fake one.
 - **`--armdoc` summary (0.2.0):** run on the fake graph with armdoc v0.2.0: three expectations passed. With a newer armdoc that has a noise check, a step with `expect: none` failed as it should (exit 1). `pip install .` was tested in a clean venv and `colcon build` still works.
 - **Two arms that are not URs, on the real ros2_control controller manager** (Humble, mock hardware from `moveit_resources_*_moveit_config`, started headless with `test/fanuc_headless.launch.py` and `test/panda_headless.launch.py`): **FANUC** (6 joints, `fanuc_controller`; `test/scenario_fanuc.yaml`, output `docs/e2e_fanuc_ros2_control.txt`) and **Franka Panda** (7 joints, `panda_arm_controller` plus a separate gripper controller; `test/scenario_panda.yaml`, output `docs/e2e_panda_ros2_control.txt`). Every fault was named by the expected armdoc code on both (10 of 10), and the arm controller was active again afterwards. Differences worth knowing: the Fanuc URDF has effort limit 0 and the mock hardware reports no effort, so `squeeze` is expected to go unnoticed there (the scenario says `expect: none`); the Panda has effort limits, so `squeeze` raises `EFFORT_SAT`. Mock hardware, not a real arm.
-- **Not tested:** ROS 2 Jazzy, MoveIt, a real robot, two arms at once, the GitHub Actions workflow itself (only its commands, locally).
+- **ROS 2 Jazzy (docker `ros:jazzy-ros-base`):** the `armchaos_cpp` package builds, its 26 equivalence tests pass, and the C++ relay applies a freeze on the fake controller manager; armdoc and `armdoc_cpp` agree on the fake arm there too. Only the C++ packages and the fake graph were run on Jazzy, not the Python relay against a Jazzy simulator.
+- **Not tested:** MoveIt, a real robot, two arms at once, a Jazzy simulator, the new Jazzy CI jobs (only their commands, in docker).
 
 ## Reproduce
 

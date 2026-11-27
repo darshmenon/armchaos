@@ -1,7 +1,8 @@
 // ROS-free C++ port of the joint-state stream faults in armchaos/faults.py and the scheduling in armchaos/scenario.py.
 // Same parameters, defaults and behaviour, so a C++ relay and the Python relay shape a stream the same way
 // (armchaos/test/test_cpp_equivalence.py replays identical event sequences through both).
-// Not ported on purpose: `deactivate` (controller_manager calls and the restore-on-exit safety stay in Python).
+// `deactivate` is a pass-through fault here that only names the controller; the relay node makes the controller_manager
+// calls and the restore-on-exit safety.
 #pragma once
 #include <cmath>
 #include <deque>
@@ -35,6 +36,7 @@ class Fault {
   virtual void reset() {}
   virtual std::vector<Sample> process(double, const Sample & s) { return {s}; }
   virtual std::vector<Sample> tick(double) { return {}; }
+  virtual const std::string * controller() const { return nullptr; }   // set by controller faults
 
  protected:
   static double num(const Params & p, const char * k, double d) {
@@ -156,11 +158,18 @@ struct Spike : Fault {
   }
 };
 
+struct Deactivate : Fault {
+  std::string ctrl;
+  explicit Deactivate(const Params & p) { ctrl = str(p, "controller"); if (ctrl.empty()) ctrl = "arm_controller"; }
+  const char * name() const override { return "deactivate"; }
+  const std::string * controller() const override { return &ctrl; }
+};
+
 inline const std::map<std::string, std::vector<std::string>> & fault_params() {
   static const std::map<std::string, std::vector<std::string>> m = {
       {"freeze", {}}, {"slow", {"hz"}}, {"stutter", {"up", "down"}}, {"lag", {"delay"}},
       {"noise", {"sigma", "joint", "seed"}}, {"nan", {"joint"}}, {"spoof", {"joint", "offset"}},
-      {"squeeze", {"joint", "effort"}}, {"spike", {"joint", "velocity"}}};
+      {"squeeze", {"joint", "effort"}}, {"spike", {"joint", "velocity"}}, {"deactivate", {"controller"}}};
   return m;
 }
 
@@ -180,6 +189,7 @@ inline std::unique_ptr<Fault> make_fault(const std::string & name, const Params 
   if (name == "nan") return std::make_unique<Nan>(p);
   if (name == "spoof") return std::make_unique<Spoof>(p);
   if (name == "squeeze") return std::make_unique<Squeeze>(p);
+  if (name == "deactivate") return std::make_unique<Deactivate>(p);
   return std::make_unique<Spike>(p);
 }
 
@@ -205,13 +215,20 @@ class Engine {
     return e;
   }
   // Advance to scenario time t; returns the (started, stopped) faults' names.
-  std::pair<std::vector<std::string>, std::vector<std::string>> update(double t) {
-    std::pair<std::vector<std::string>, std::vector<std::string>> r;
+  std::pair<std::vector<Fault *>, std::vector<Fault *>> update_faults(double t) {
+    std::pair<std::vector<Fault *>, std::vector<Fault *>> r;
     for (auto & s : steps_) {
       bool on = s->at <= t && t < s->end();
-      if (on && !s->active) { s->fault->reset(); s->active = true; r.first.push_back(s->fault->name()); }
-      else if (!on && s->active) { s->active = false; r.second.push_back(s->fault->name()); }
+      if (on && !s->active) { s->fault->reset(); s->active = true; r.first.push_back(s->fault.get()); }
+      else if (!on && s->active) { s->active = false; r.second.push_back(s->fault.get()); }
     }
+    return r;
+  }
+  std::pair<std::vector<std::string>, std::vector<std::string>> update(double t) {
+    auto f = update_faults(t);
+    std::pair<std::vector<std::string>, std::vector<std::string>> r;
+    for (auto * x : f.first) r.first.push_back(x->name());
+    for (auto * x : f.second) r.second.push_back(x->name());
     return r;
   }
   std::vector<Sample> process(double now, const Sample & s) { return pipe(now, {s}, 0); }
