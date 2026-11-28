@@ -86,7 +86,7 @@ def main():
     cj, cm, cs = score(clean_t, clean_q)
     fj, fm, fs = score(rec_t, rec_q)
     print("\ntrajlens, clean motion vs what the stack received")
-    print(f"  normalized jerk  {cj:10.1f}  ->  {fj:10.1f}  (nan: trajlens gives no value for this stream)")
+    print(f"  normalized jerk  {cj:10.1f}  ->  {fj:10.1f}")
     print(f"  max jerk norm    {cm:10.1f}  ->  {fm:10.1f}")
     print(f"  SPARC            {cs:10.2f}  ->  {fs:10.2f}")
     worse = fm > 5 * cm
