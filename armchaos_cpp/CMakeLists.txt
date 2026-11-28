@@ -13,7 +13,7 @@ find_package(controller_manager_msgs REQUIRED)
 
 add_executable(armchaos_fast src/armchaos_fast_node.cpp)
 target_include_directories(armchaos_fast PRIVATE include)
-ament_target_dependencies(armchaos_fast rclcpp sensor_msgs controller_manager_msgs)
+target_link_libraries(armchaos_fast rclcpp::rclcpp ${sensor_msgs_TARGETS} ${controller_manager_msgs_TARGETS})
 
 add_executable(armchaos_core_cli src/core_cli.cpp)
 target_include_directories(armchaos_core_cli PRIVATE include)

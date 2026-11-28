@@ -15,7 +15,7 @@ Part of [ros2-doctor-tools](https://github.com/darshmenon/ros2-doctor-tools), an
 ## Quick start
 
 ```bash
-# install (ROS 2 Humble sourced; use --system-site-packages if you use a venv)
+# install (ROS 2 Humble sourced; C++ package also built in CI on Jazzy and Lyrical; use --system-site-packages if you use a venv)
 pip install git+https://github.com/darshmenon/armchaos       # or: colcon build --packages-select armchaos
 
 armchaos list                                    # the faults and their parameters

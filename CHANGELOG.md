@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+
+## 0.3.0
+- Builds in CI on ROS 2 Lyrical (C++ package: equivalence tests and a fake-graph check; the Python package is not CI-tested on Lyrical, and nothing has run against a live robot or sim there).
+- Fix: the C++ package links targets directly, because Lyrical no longer has `ament_target_dependencies`.
 - `armchaos_fast` now does `deactivate` too, with the same restore-on-exit safety as the Python relay (normal end, SIGINT, SIGTERM, `max_duration`; exit 3 if a controller could not be restored). `test/cpp_restore_check.py` checks all four against `fake_cm.py`; the 26 equivalence tests still pass. New dependency: `controller_manager_msgs`.
 - `examples/pipeline_demo.py` runs armchaos, armdoc, trajlens and forcetrace in one ROS-free run (forcetrace reads the squeezed joint's effort as a force proxy).
 - CI job `arms`: Fanuc and Panda on ros2_control mock hardware, each scenario run with `--armdoc`.
