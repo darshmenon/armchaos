@@ -16,7 +16,7 @@ Part of [ros2-doctor-tools](https://github.com/darshmenon/ros2-doctor-tools), an
 
 ```bash
 # install (ROS 2 Humble sourced; C++ package also built in CI on Jazzy and Lyrical; use --system-site-packages if you use a venv)
-pip install git+https://github.com/darshmenon/armchaos       # or: colcon build --packages-select armchaos
+pip install armchaos      # or: colcon build --packages-select armchaos
 
 armchaos list                                    # the faults and their parameters
 armchaos inject freeze --for 8 --dry-run         # show the plan, touch nothing

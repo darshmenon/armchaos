@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>armchaos_cpp</name>
-  <version>0.3.1</version>
+  <version>0.3.2</version>
   <description>C++ joint-state relay for armchaos: the stream faults without Python in the loop, for running next to a fast controller.</description>
   <maintainer email="darshmenon02@gmail.com">darshmenon</maintainer>
   <license>Apache-2.0</license>
