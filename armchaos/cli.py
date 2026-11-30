@@ -72,6 +72,8 @@ def main(argv=None):
             with open(a.scenario) as f:
                 steps = parse_scenario(yaml.safe_load(f))
         else:
+            if a.at < 0 or a.dur <= 0:
+                raise ValueError("--at must be >= 0 and --for must be > 0")
             steps = [Step(a.at, a.dur, make_fault(a.fault, **_kv(a.params)),
                           expect=parse_expect(a.expect if a.expect != ["none"] else "none") if a.expect else None)]
     except (ValueError, KeyError, OSError) as e:

@@ -100,3 +100,10 @@ def test_controller_fault_does_not_touch_the_stream():
 def test_yaml_boolean_keys_get_a_clear_error():
     with pytest.raises(ValueError, match="parameter names must be strings"):
         parse_scenario({"faults": [{"at": 1, "for": 2, "fault": "stutter", True: 1.0}]})
+
+
+def test_inject_rejects_negative_times(capsys):
+    from armchaos.cli import main
+    assert main(["inject", "freeze", "--for", "-5", "--dry-run"]) == 2
+    assert main(["inject", "freeze", "--at", "-1", "--dry-run"]) == 2
+    assert "must be" in capsys.readouterr().err
