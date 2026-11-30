@@ -2,7 +2,27 @@
 
 [![CI](https://github.com/darshmenon/armchaos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darshmenon/armchaos/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/darshmenon/armchaos)](https://github.com/darshmenon/armchaos/releases) [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE) ![ROS 2](https://img.shields.io/badge/ROS_2-Humble-blue)
 
-**Does your arm stack notice when something breaks?** Break a ros2_control arm on purpose (frozen, late, noisy, NaN or spoofed joint states, a deactivated controller), then restore it. Pair it with [armdoc](https://github.com/darshmenon/armdoc) to check the doctor names each fault.
+**Use it when** you want to know whether your robot arm software (your own monitor, controller logic, or [armdoc](https://github.com/darshmenon/armdoc)) notices bad data. For simulation and test setups.
+
+**What it does:** it deliberately delays, freezes or corrupts joint readings, or switches off a controller, then restores it. Bad readings go to a copy of the topic (`/joint_states_chaos`), so your software has to be pointed at that copy; switching off a controller does change the running system.
+
+**What you get back:** a log of when each fault started and stopped and, with `--armdoc`, a pass/fail table. Lines from a real run against a fake arm (`docs/e2e_expect.txt`):
+
+```
+t=  2.0s START freeze
+t=  8.0s STOP  freeze
+...
+1  freeze   t=2s +6s   JOINT_STATES_STALE   JOINT_STATES_STALE   PASS
+```
+
+**First command** (prints the plan and touches nothing):
+
+```bash
+pip install armchaos
+armchaos inject freeze --for 8 --dry-run
+```
+
+Injecting faults for real needs a sourced ROS 2 environment, see [Quick start](#quick-start).
 
 ![UR5e in MuJoCo: armchaos faults on the joint-state stream, armdoc's verdict underneath](docs/demo_ur5e_faults.gif)
 
@@ -87,7 +107,7 @@ Controller fault: `deactivate` calls `controller_manager/switch_controller` on t
 
 ## Faults, and what armdoc said
 
-Real runs, one fault at a time with 6 s of recovery in between, `armdoc` live with a 1 s report period. "+2.2s" is how long after the fault started the first report named it. Raw output: `docs/e2e_*.txt` and `.json`.
+The table below was measured with an armdoc older than 0.3.0, which added the noise (`NOISY_JOINTS`) and delay (`STREAM_LAG`) checks. Real runs, one fault at a time with 6 s of recovery in between, `armdoc` live with a 1 s report period. "+2.2s" is how long after the fault started the first report named it. Raw output: `docs/e2e_*.txt` and `.json`.
 
 | Fault | What it does | armdoc code | Fake arm | UR3 in Gazebo |
 |---|---|---|---|---|
@@ -95,7 +115,7 @@ Real runs, one fault at a time with 6 s of recovery in between, `armdoc` live wi
 | `slow hz=0.2` | one sample every 5 s | `JOINT_STATES_STALE` | +3.0 s | +2.3 s |
 | `stutter up=1 down=4` | 1 s on, 4 s silent, repeating | `JOINT_STATES_STALE` | +3.8 s | +3.4 s |
 | `lag delay=3` | every sample 3 s late | `JOINT_STATES_STALE` | +2.4 s | +2.5 s |
-| `noise sigma=0.02` | Gaussian noise on positions | **none** (armdoc has no noise check) | none | none |
+| `noise sigma=0.02` | Gaussian noise on positions | **none** (no noise check in that armdoc) | none | none |
 | `nan` | one joint position is NaN | `JOINT_NAN` | +0.7 s | +0.5 s |
 | `spoof offset=...` | one joint shifted past its limit | `LIMIT_POS` | +0.8 s | +0.5 s |
 | `squeeze effort=100` | one joint reports effort above its limit | `EFFORT_SAT` | +2.9 s | +2.5 s |
@@ -104,9 +124,9 @@ Real runs, one fault at a time with 6 s of recovery in between, `armdoc` live wi
 
 Every fault was followed by an `OK` report within 6 s of it ending, on both setups.
 
-Two honest notes on those rows:
-- `lag` is reported as stale, not as late: the first `delay` seconds are silent, and after that the stream flows normally, only shifted. armdoc has no check for a constant delay.
-- `noise` is a real gap in armdoc, not a bug in armchaos. Small position noise does not break a limit, so nothing fires.
+Newer armdoc versions differ on two rows:
+- `noise`: reported as `NOISY_JOINTS` (see `docs/e2e_ur5e_gazebo.txt`, `docs/e2e_fanuc_ros2_control.txt`, `docs/e2e_panda_ros2_control.txt`).
+- `lag`: the first `delay` seconds are silent, so `JOINT_STATES_STALE` still appears; armdoc then also has `STREAM_LAG` for data that arrives late (seen in the FANUC and Panda runs). In those runs `spoof` also raised `NOISY_JOINTS`, from the sudden jump.
 
 ## C++ relay (low overhead)
 
@@ -144,7 +164,7 @@ python3 test/e2e.py test/scenario_stream.yaml --source /joint_states_raw
 
 ## Limits
 
-- Verified against `armdoc` on a UR3 and a UR5e in Gazebo (all ten faults, `docs/e2e_ur5e_gazebo.txt` for the UR5e run) and on a fake arm. No real robot and no non-UR arm yet.
+- Verified against `armdoc` on a UR3 and a UR5e in Gazebo (all ten faults, `docs/e2e_ur5e_gazebo.txt` for the UR5e run), on FANUC and Franka Panda with ros2_control mock hardware, and on a fake arm. No real robot, and no non-UR arm in a physics simulator.
 - Joint-state faults only, plus one controller fault. No TF, camera or force-sensor faults yet.
 - Stream faults apply to the relayed topic, so they need a remap in the stack under test.
 - YAML reads `on`, `off`, `yes` and `no` as booleans, so `stutter` uses `up` and `down`; a boolean key gets a clear error.
