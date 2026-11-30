@@ -60,6 +60,9 @@ class Slow(Fault):
         return {"hz": 0.2}
 
     def reset(self):
+        hz = self.p["hz"]
+        if not (isinstance(hz, (int, float)) and math.isfinite(hz) and hz > 0):
+            raise ValueError(f"fault 'slow': hz must be a positive number, got {hz!r}")
         self.last = None
 
     def process(self, now, s):
@@ -76,6 +79,9 @@ class Stutter(Fault):
         return {"up": 1.0, "down": 4.0}
 
     def reset(self):
+        up, down = self.p["up"], self.p["down"]
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in (up, down)) or up + down <= 0:
+            raise ValueError(f"fault 'stutter': up and down must be numbers >= 0 and not both 0, got up={up!r} down={down!r}")
         self.t0 = None
 
     def process(self, now, s):

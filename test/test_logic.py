@@ -107,3 +107,13 @@ def test_inject_rejects_negative_times(capsys):
     assert main(["inject", "freeze", "--for", "-5", "--dry-run"]) == 2
     assert main(["inject", "freeze", "--at", "-1", "--dry-run"]) == 2
     assert "must be" in capsys.readouterr().err
+
+
+def test_slow_and_stutter_reject_unusable_periods():
+    import pytest
+    from armchaos.faults import make_fault
+    for name, kw in (("slow", {"hz": 0}), ("slow", {"hz": -1}), ("slow", {"hz": float("nan")}),
+                     ("stutter", {"up": 0, "down": 0}), ("stutter", {"up": -1, "down": 1})):
+        with pytest.raises(ValueError):
+            make_fault(name, **kw)
+    make_fault("stutter", up=1, down=0)
